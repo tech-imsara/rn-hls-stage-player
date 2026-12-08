@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Stage Player",
+    "slug": "rn-hls-stage-player",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "stageplayer",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.limsara.stageplayer"
+    },
+    "android": {
+      "package": "dev.limsara.stageplayer",
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": ["expo-router", "expo-video"],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
