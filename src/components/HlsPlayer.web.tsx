@@ -124,12 +124,16 @@ export function HlsPlayer({ source, autoPlay = false }: HlsPlayerProps) {
       hls.on(Events.ERROR, (_event, data) => {
         if (!data.fatal || !hls) return;
 
-        if (data.type === ErrorTypes.NETWORK_ERROR && recoveries < 1) {
+        // A playlist that never arrived cannot be fixed by restarting the
+        // loader: let it reach the error UI so retry() builds a fresh instance.
+        const isManifestFailure = String(data.details).startsWith('manifest');
+
+        if (!isManifestFailure && data.type === ErrorTypes.NETWORK_ERROR && recoveries < 1) {
           recoveries += 1;
           hls.startLoad();
           return;
         }
-        if (data.type === ErrorTypes.MEDIA_ERROR && recoveries < 1) {
+        if (!isManifestFailure && data.type === ErrorTypes.MEDIA_ERROR && recoveries < 1) {
           recoveries += 1;
           hls.recoverMediaError();
           return;
