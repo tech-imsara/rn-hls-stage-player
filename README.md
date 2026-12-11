@@ -8,11 +8,11 @@ Expo(React Native) + TypeScript 미니 프로젝트입니다.
 
 ## 이 프로젝트가 보여 주는 것
 
-| 포인트                      | 구현 방식                                                                                                                                                                                                                                                                                                        |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **모바일 HLS 스트리밍**     | `expo-video`의 `VideoPlayer`에 `.m3u8` 플레이리스트를 그대로 전달합니다. 적응형 비트레이트 전환은 iOS `AVPlayer`, Android `ExoPlayer`, Web `<video>`가 처리하고, 앱은 재생 상태·버퍼링·에러만 다룹니다. 네이티브 컨트롤을 끄고 진행바·재생/일시정지·음소거를 직접 그려 iOS/Android/Web에서 같은 UX를 유지합니다. |
-| **타입세이프 다국어(i18n)** | 번역 키는 사전의 점 표기 경로 리터럴, 보간 파라미터는 **한국어 원문에서 읽어낸 `{placeholder}`** 로 결정됩니다. 없는 키, 빠진 파라미터, 남는 파라미터가 모두 **컴파일 에러**가 됩니다.                                                                                                                           |
-| **TypeScript 구조**         | `strict` + `noUncheckedIndexedAccess`. 화면(`app/`) · 도메인 데이터(`src/data`) · 재사용 컴포넌트(`src/components`) · 인프라(`src/i18n`, `src/theme`) 분리.                                                                                                                                                      |
+| 포인트                      | 구현 방식                                                                                                                                                                                                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **HLS 스트리밍**            | iOS는 `expo-video`(`AVPlayer`), Android는 `ExoPlayer`에 `.m3u8` 플레이리스트를 그대로 넘기고, 웹은 Safari면 `<video>`의 내장 HLS를, 크롬·엣지·파이어폭스면 `hls.js`로 MSE에 붙입니다. 네이티브 컨트롤을 끄고 진행바·재생/일시정지·음소거를 직접 그려 세 플랫폼에서 같은 UX를 유지합니다. |
+| **타입세이프 다국어(i18n)** | 번역 키는 사전의 점 표기 경로 리터럴, 보간 파라미터는 **한국어 원문에서 읽어낸 `{placeholder}`** 로 결정됩니다. 없는 키, 빠진 파라미터, 남는 파라미터가 모두 **컴파일 에러**가 됩니다.                                                                                                   |
+| **TypeScript 구조**         | `strict` + `noUncheckedIndexedAccess`. 화면(`app/`) · 도메인 데이터(`src/data`) · 재사용 컴포넌트(`src/components`) · 인프라(`src/i18n`, `src/theme`) 분리.                                                                                                                              |
 
 ## 화면
 
@@ -35,6 +35,7 @@ Expo(React Native) + TypeScript 미니 프로젝트입니다.
 | expo-video        | 58.0.14 |
 | expo-router       | 58.0.34 |
 | expo-localization | 58.0.5  |
+| hls.js            | 1.7.5   |
 | Prettier          | 3.x     |
 
 > `expo-av`는 SDK 58에서 번들 모듈 목록에서 빠졌습니다. 영상 재생은 `expo-av` 대신 `expo-video`를 사용합니다.
@@ -50,7 +51,9 @@ Expo(React Native) + TypeScript 미니 프로젝트입니다.
 │   └── stage/[id].tsx         # 공연 상세 + 플레이어
 ├── src/
 │   ├── components/
-│   │   ├── HlsPlayer.tsx      # HLS 재생·로딩·에러·커스텀 컨트롤
+│   │   ├── HlsPlayer.tsx      # HLS 재생·로딩·에러·커스텀 컨트롤 (iOS/Android)
+│   │   ├── HlsPlayer.web.tsx  # 같은 컨트롤을 hls.js로 구동 (웹)
+│   │   ├── HlsPlayer.types.ts # 두 플레이어가 공유하는 props 타입
 │   │   └── StageCard.tsx      # 목록 카드
 │   ├── data/
 │   │   └── stages.ts          # 샘플 카탈로그(다국어 메타데이터 포함)
@@ -68,6 +71,7 @@ Expo(React Native) + TypeScript 미니 프로젝트입니다.
 │   └── theme/tokens.ts        # 색·간격·타이포 토큰
 ├── app.json
 ├── package.json
+├── vercel.json                # SPA rewrite (하위 경로 → index.html)
 └── tsconfig.json
 ```
 
@@ -85,9 +89,32 @@ npm run format          # prettier
 샘플 스트림은 공개 HLS 테스트 자산(Apple BipBop, Mux 테스트 스트림)이라 별도 CDN 키 없이 바로 재생됩니다.
 `src/data/stages.ts`의 `hlsUrl`만 실제 주소로 바꾸면 됩니다.
 
+## 배포
+
+`expo.web.output`이 `single`이라 웹 빌드 결과는 `index.html` 한 장입니다. `/stage/spring-overture`처럼 하위 경로로
+바로 들어오거나 새로고침하면 Vercel이 404를 돌려주므로, `vercel.json`에서 알 수 없는 경로를 `index.html`로 되돌립니다.
+정적 파일은 그대로 서빙되고, 실제 라우팅은 expo-router가 클라이언트에서 해결합니다.
+
+```json
+{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
+```
+
 ## 설계 노트
 
 ### 1. HLS 플레이어 (`src/components/HlsPlayer.tsx`)
+
+`HlsPlayer.tsx`는 iOS·Android용이고, 웹은 같은 폴더의 `HlsPlayer.web.tsx`가 맡습니다(Metro의 플랫폼 해석).
+상태 전이와 컨트롤은 두 파일이 같고, 소스를 재생하는 방법만 다릅니다.
+
+- **Safari**: `navigator.vendor`가 Apple이면 `<video>`에 `.m3u8`을 그대로 넘겨 내장 HLS로 재생합니다.
+- **크롬·엣지·파이어폭스**: MSE가 있으므로 `hls.js`를 붙입니다. 최신 크롬은
+  `canPlayType('application/vnd.apple.mpegurl')`에 `"maybe"`라고 답한 뒤 `MEDIA_ERR_SRC_NOT_SUPPORTED`로 실패하기 때문에,
+  판단은 `canPlayType`보다 `Hls.isSupported()`를 먼저 봅니다.
+- **둘 다 없음**: 오류 카드에 `player.unsupported`("이 브라우저는 HLS 재생을 지원하지 않아요")를 보여 줍니다.
+- **진행바**: 웹에서는 `Pressable` 대신 DOM 요소입니다. react-native-web의 press 이벤트에는 `locationX`가 없어서,
+  클릭의 `clientX`와 히트 영역의 `getBoundingClientRect()`로 비율을 구합니다.
+- **오류·재시도**: 매니페스트 자체가 안 오면 로더 복구로는 풀 수 없으므로 바로 오류 카드로 보내고,
+  **다시 시도**는 `hls.js` 인스턴스를 새로 만들어 처음부터 다시 받습니다.
 
 플레이어 상태는 한 방향으로만 흐릅니다: **player 이벤트 → React 상태 → 컨트롤 UI**.
 
@@ -160,12 +187,15 @@ UI 문구와 콘텐츠 메타데이터는 분리했습니다. 공연 제목·소
 
 ## 검증한 것
 
-| 항목                             | 결과                                             |
-| -------------------------------- | ------------------------------------------------ |
-| `npx tsc --noEmit`               | 에러 0 (strict, `noUncheckedIndexedAccess` 포함) |
-| `npx expo export --platform web` | 성공 — 라우트 3개 + `_layout` 번들 생성          |
-| i18n 부정 케이스 4종             | 모두 컴파일 에러로 잡힘 (`types.test-d.ts`)      |
-| 샘플 HLS 4개                     | 응답 200, 마스터 플레이리스트 확인               |
+| 항목                               | 결과                                             |
+| ---------------------------------- | ------------------------------------------------ |
+| `npx tsc --noEmit`                 | 에러 0 (strict, `noUncheckedIndexedAccess` 포함) |
+| `npx expo export --platform web`   | 성공 — 라우트 3개 + `_layout` 번들 생성          |
+| i18n 부정 케이스 4종               | 모두 컴파일 에러로 잡힘 (`types.test-d.ts`)      |
+| 샘플 HLS 4개                       | 응답 200, 마스터 플레이리스트 확인               |
+| `/stage/spring-overture` 직접 접속 | 404 없이 상세 화면 렌더 (Vercel SPA rewrite)     |
+| 데스크톱 크롬 재생                 | 4편 모두 `hls.js`로 재생 — 시간 진행·프레임 렌더 |
+| 진행바 seek                        | 75% 지점 클릭 → 2:04로 이동                      |
 
 ## 다음 단계
 
