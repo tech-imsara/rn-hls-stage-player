@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type GestureResponderEvent,
-  type LayoutChangeEvent,
-} from 'react-native';
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+} from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Hls, { ErrorTypes, Events } from 'hls.js';
 
 import { formatClock } from '../i18n/format';
@@ -51,7 +50,6 @@ export function HlsPlayer({ source, autoPlay = false }: HlsPlayerProps) {
   const [isMuted, setIsMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [trackWidth, setTrackWidth] = useState(0);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -199,23 +197,17 @@ export function HlsPlayer({ source, autoPlay = false }: HlsPlayerProps) {
     video.muted = !video.muted;
   }, []);
 
-  const onTrackLayout = useCallback((event: LayoutChangeEvent) => {
-    setTrackWidth(event.nativeEvent.layout.width);
+  const seek = useCallback((event: MouseEvent<HTMLDivElement>) => {
+    const video = videoRef.current;
+    if (!video) return;
+    const mediaDuration = Number.isFinite(video.duration) ? video.duration : 0;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (mediaDuration <= 0 || rect.width === 0) return;
+    const ratio = Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1);
+    const target = ratio * mediaDuration;
+    video.currentTime = target;
+    setCurrentTime(target);
   }, []);
-
-  const seek = useCallback(
-    (event: GestureResponderEvent) => {
-      const video = videoRef.current;
-      if (!video || trackWidth === 0) return;
-      const mediaDuration = Number.isFinite(video.duration) ? video.duration : 0;
-      if (mediaDuration <= 0) return;
-      const ratio = Math.min(Math.max(event.nativeEvent.locationX / trackWidth, 0), 1);
-      const target = ratio * mediaDuration;
-      video.currentTime = target;
-      setCurrentTime(target);
-    },
-    [trackWidth],
-  );
 
   const isLoading = status === 'loading';
   const hasError = status === 'error';
@@ -274,18 +266,19 @@ export function HlsPlayer({ source, autoPlay = false }: HlsPlayerProps) {
 
         <Text style={styles.clock}>{formatClock(currentTime)}</Text>
 
-        <Pressable
-          accessibilityRole="adjustable"
-          accessibilityLabel={t('player.progress')}
-          accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
-          onLayout={onTrackLayout}
-          onPress={seek}
-          style={styles.trackHitArea}
+        <div
+          role="slider"
+          aria-label={t('player.progress')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress * 100)}
+          onClick={seek}
+          style={PROGRESS_HIT_STYLE}
         >
-          <View style={styles.track}>
-            <View style={[styles.trackFill, { width: `${progress * 100}%` }]} />
-          </View>
-        </Pressable>
+          <div style={PROGRESS_TRACK_STYLE}>
+            <div style={{ ...PROGRESS_FILL_STYLE, width: `${progress * 100}%` }} />
+          </div>
+        </div>
 
         <Text style={styles.clock}>{formatClock(duration)}</Text>
 
@@ -315,6 +308,33 @@ const VIDEO_STYLE: CSSProperties = {
   objectFit: 'contain',
   backgroundColor: '#000000',
   pointerEvents: 'none',
+};
+
+/**
+ * The progress bar is plain DOM rather than a `Pressable`: react-native-web's
+ * press event carries no `locationX`, but a real click event has `clientX`, and
+ * `currentTarget` gives the hit area's exact geometry for the seek ratio.
+ */
+const PROGRESS_HIT_STYLE: CSSProperties = {
+  flex: 1,
+  display: 'flex',
+  alignItems: 'center',
+  paddingTop: spacing.sm,
+  paddingBottom: spacing.sm,
+  cursor: 'pointer',
+};
+
+const PROGRESS_TRACK_STYLE: CSSProperties = {
+  width: '100%',
+  height: 3,
+  borderRadius: radius.pill,
+  backgroundColor: 'rgba(242, 245, 249, 0.22)',
+  overflow: 'hidden',
+};
+
+const PROGRESS_FILL_STYLE: CSSProperties = {
+  height: '100%',
+  backgroundColor: colors.accent,
 };
 
 const absoluteFill = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const;
@@ -402,20 +422,5 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 11,
     fontVariant: ['tabular-nums'],
-  },
-  trackHitArea: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    justifyContent: 'center',
-  },
-  track: {
-    height: 3,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(242, 245, 249, 0.22)',
-    overflow: 'hidden',
-  },
-  trackFill: {
-    height: '100%',
-    backgroundColor: colors.accent,
   },
 });
