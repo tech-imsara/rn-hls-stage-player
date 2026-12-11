@@ -29,6 +29,10 @@ type WebPlayerStatus = 'loading' | 'ready' | 'error';
  * 2. Chrome / Edge / Firefox → `hls.js` attaches to the same element
  * 3. neither → the same error + retry UI, with an "unsupported" note
  *
+ * Safari is recognised by its vendor string rather than by `canPlayType` alone:
+ * recent Chrome versions answer "maybe" to `application/vnd.apple.mpegurl` and
+ * then fail with `MEDIA_ERR_SRC_NOT_SUPPORTED`, so `hls.js` is asked first.
+ *
  * Play, pause, mute, seek, progress and the retry flow behave exactly as they
  * do on iOS and Android, and every label comes from the shared i18n dictionary.
  */
@@ -102,7 +106,12 @@ export function HlsPlayer({ source, autoPlay = false }: HlsPlayerProps) {
     video.addEventListener('volumechange', onVolumeChange);
     video.addEventListener('error', onVideoError);
 
-    if (video.canPlayType('application/vnd.apple.mpegurl') !== '') {
+    const canPlayNativeHls = video.canPlayType('application/vnd.apple.mpegurl') !== '';
+    // Only WebKit actually plays HLS natively; every browser on iOS reports
+    // Safari's vendor string, and there native playback is the right choice.
+    const isWebKit = navigator.vendor === 'Apple Computer, Inc.';
+
+    if (canPlayNativeHls && isWebKit) {
       // Safari: the element speaks HLS itself, with its own ABR and AirPlay.
       video.src = source;
     } else if (Hls.isSupported()) {
@@ -132,6 +141,9 @@ export function HlsPlayer({ source, autoPlay = false }: HlsPlayerProps) {
 
       hls.loadSource(source);
       hls.attachMedia(video);
+    } else if (canPlayNativeHls) {
+      // Last resort: a browser that cannot drive MSE but claims native HLS.
+      video.src = source;
     } else {
       setStatus('error');
       setIsUnsupported(true);
