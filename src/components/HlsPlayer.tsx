@@ -13,15 +13,14 @@ import { useVideoPlayer, VideoView, type VideoPlayerStatus } from 'expo-video';
 import { formatClock } from '../i18n/format';
 import { useTranslation } from '../i18n';
 import { colors, radius, spacing, typography } from '../theme/tokens';
-
-type HlsPlayerProps = {
-  /** A `.m3u8` playlist URL. expo-video hands it to AVPlayer / ExoPlayer / <video>. */
-  readonly source: string;
-  readonly autoPlay?: boolean;
-};
+import type { HlsPlayerProps } from './HlsPlayer.types';
 
 /**
- * HLS player built on `expo-video`.
+ * HLS player built on `expo-video`, for iOS and Android.
+ *
+ * Web renders `HlsPlayer.web.tsx` instead (Metro's platform resolution): mobile
+ * players speak HLS natively, while desktop Chrome and Firefox do not, so the
+ * web build drives the same controls with `hls.js` over a `<video>` element.
  *
  * State flows one way: player events → React state → controls.
  * `statusChange` drives the loading / error / ready branches, `playingChange`

@@ -36,6 +36,8 @@ export const ko = {
     buffering: '불러오는 중…',
     error: '영상을 재생할 수 없어요',
     errorBody: '네트워크 상태를 확인한 뒤 다시 시도해 주세요.',
+    unsupported:
+      '이 브라우저는 HLS 재생을 지원하지 않아요. 최신 크롬·엣지·파이어폭스나 사파리에서 열어 주세요.',
     play: '재생',
     pause: '일시정지',
     mute: '음소거',

@@ -30,6 +30,8 @@ export const ja = {
     buffering: '読み込み中…',
     error: '動画を再生できません',
     errorBody: '通信状態を確認してから、もう一度お試しください。',
+    unsupported:
+      'このブラウザはHLS再生に対応していません。最新のChrome・Edge・Firefox・Safariで開いてください。',
     play: '再生',
     pause: '一時停止',
     mute: 'ミュート',

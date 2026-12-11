@@ -35,6 +35,8 @@ export const en = {
     buffering: 'Loading…',
     error: "This video can't be played",
     errorBody: 'Check your connection and try again.',
+    unsupported:
+      "This browser can't play HLS video. Open the page in an up-to-date Chrome, Edge, Firefox or Safari.",
     play: 'Play',
     pause: 'Pause',
     mute: 'Mute',
